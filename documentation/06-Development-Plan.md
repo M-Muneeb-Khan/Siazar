@@ -29,3 +29,19 @@ Use small, meaningful commits rather than one final code dump. Example progressi
 ## When to stop
 
 Do not start another portfolio project until this one has a functioning import, mapping, comparison and export, a consistent UI and credible tests. A clean, working v1 matters more than extra features.
+
+## Hosted demo decision
+
+The portfolio version uses fictional inventory. Keep SQLite when moving it
+online so the demo can run independently of the developer's laptop. Use a
+single long-running application instance with HTTPS. Serve the built React
+client and the FastAPI routes on the same origin. Configure `SIAZAR_DB` to
+point to a file on the host's persistent volume so runs survive restarts and
+redeploys.
+
+Before sharing a public URL, scope runs to the visitor's session, limit the
+public workflow to the bundled fixtures, and expire saved demo runs. Verify
+the deployed sample workflow and restart behavior with fictional data.
+Hosting provider selection and deployment are a follow-up. The current
+portfolio deliverables are local setup, test evidence, screenshots, and a
+recorded walkthrough.

@@ -12,7 +12,9 @@ function Values({ item, field }) {
   const newValue = getValue(item.supplier)
   const changed = item.selectable && oldValue !== newValue
   return <span className={`values ${changed ? 'values-changed' : ''}`}>
-    <span title={oldValue}>{oldValue ?? '—'}</span><ArrowRight size={13} aria-hidden="true" /><span title={newValue}>{newValue ?? '—'}</span>
+    <span title={oldValue}><span className="visually-hidden">Current: </span>{oldValue ?? '—'}</span>
+    <ArrowRight size={13} aria-hidden="true" />
+    <span title={newValue}><span className="visually-hidden">Supplier: </span>{newValue ?? '—'}</span>
   </span>
 }
 
@@ -91,9 +93,12 @@ export function ReviewView({ run, busy, readOnly = false, onDecision, onBulk, on
               <td><Values item={item} field="stock" /></td>
               <td><Badge value={item.classification} /><SourceDetails item={item} /></td>
               <td><input type="checkbox" checked={item.decision === 'approve'}
-                disabled={readOnly || !item.selectable || busy || loading}
+                disabled={readOnly || !item.selectable}
+                aria-disabled={busy || loading || undefined}
                 aria-label={`Approve ${item.sku || 'missing SKU'}`}
-                onChange={(event) => onDecision(item.id, event.target.checked ? 'approve' : 'skip')} /></td>
+                onChange={(event) => {
+                  if (!busy && !loading) onDecision(item.id, event.target.checked ? 'approve' : 'skip')
+                }} /></td>
             </tr>)}</tbody>
           </table>
         </div>}

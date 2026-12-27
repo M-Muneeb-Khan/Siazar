@@ -29,3 +29,7 @@ dist/
 *.sqlite3-*
 uploads/
 exports/
+
+# Browser acceptance test output
+Code/frontend/test-results/
+Code/frontend/playwright-report/

@@ -70,3 +70,27 @@ The backend parses CSV bytes with `parse_csv`, suggests mappings with
 `suggest_mapping`, and compares two parsed tables with `compare` using
 confirmed mappings. Comparison items retain source cells and row numbers.
 Only valid changed items are selectable.
+
+### Browser acceptance checks
+
+With the backend virtual environment and frontend dependencies installed, run
+these commands from the project root. Playwright starts both test servers with
+an isolated SQLite database. Chromium is installed under project dependencies.
+
+```sh
+cd Code/frontend
+PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium --only-shell
+npm run test:e2e
+```
+
+### Comparison benchmark
+
+From the repository root:
+
+```sh
+cd Code
+.venv/bin/python -m tests.benchmark_comparison
+```
+
+The benchmark generates both fictional inputs in memory and uses a temporary
+SQLite database. Recorded results are in the [test plan](../documentation/05-Test-Plan.md).

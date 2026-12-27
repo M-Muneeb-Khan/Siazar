@@ -2,6 +2,8 @@ import { useId, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronDown, FileSpreadsheet, FlaskConical, Upload } from 'lucide-react'
 import { fields, fileKinds, formatCount } from './shared'
 
+const publicDemo = import.meta.env.VITE_SIAZAR_PUBLIC_DEMO === 'true'
+
 const sizeLabel = (bytes) => new Intl.NumberFormat(undefined, {
   style: 'unit', unit: bytes < 1024 * 1024 ? 'kilobyte' : 'megabyte', maximumFractionDigits: 1,
 }).format(bytes / (bytes < 1024 * 1024 ? 1024 : 1024 * 1024))
@@ -42,10 +44,10 @@ function UploadCard({ title, file, bytes, onFile, busy }) {
 
 export function UploadView({ files, sizes, busy, onUpload, onSample, onContinue }) {
   return <>
-    <div className="upload-grid">
+    {publicDemo ? <section className="panel upload-card"><h2>Explore with fictional inventory</h2><p>Use sample files to test reconciliation. Your demo history is private and expires within an hour. Real file uploads are disabled.</p></section> : <div className="upload-grid">
       {fileKinds.map(([kind, label]) => <UploadCard key={kind} title={label}
         file={files[kind]} bytes={sizes[kind]} busy={busy} onFile={(file) => onUpload(kind, file)} />)}
-    </div>
+    </div>}
     <div className="form-actions">
       <button className="button" type="button" disabled={busy} onClick={onSample}><FlaskConical size={16} /> Try sample data</button>
       <button className="button primary" type="button" disabled={busy || !files.inventory || !files.supplier}

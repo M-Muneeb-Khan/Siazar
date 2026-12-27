@@ -152,7 +152,7 @@ export default function App() {
       <div>
         <UploadView files={files} sizes={sizes} busy={!!busy} onUpload={upload}
           onSample={sample} onContinue={() => { setError(null); setView('mapping') }} />
-        <p className="file-limits">UTF-8 CSV · Up to 5 MiB and 5,000 rows per file</p>
+        <p className="file-limits">{import.meta.env.VITE_SIAZAR_PUBLIC_DEMO === 'true' ? 'Public demonstration · Fictional data only' : 'UTF-8 CSV · Up to 5 MiB and 5,000 rows per file'}</p>
       </div>
       <History key="recent" recent {...history} />
     </div>}

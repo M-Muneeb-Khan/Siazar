@@ -1,0 +1,15 @@
+**
+!Code/
+!Code/backend/
+!Code/backend/**
+!Code/fixtures/
+!Code/fixtures/**
+!Code/frontend/
+!Code/frontend/**
+!Code/requirements.txt
+Code/**/.env*
+Code/**/node_modules/
+Code/**/dist/
+Code/**/__pycache__/
+Code/**/test-results/
+Code/**/playwright-report/

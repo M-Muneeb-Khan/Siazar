@@ -72,6 +72,9 @@ Stage 7 verified the fictional workflow on Supabase PostgreSQL 17.12. The
 finalized run remained in history after an API restart, and both CSV
 downloads were byte-identical. [Supabase verification results](documentation/07-PostgreSQL-Migration.md#stage-7-supabase-verification)
 
-The demo runs locally. See the
-[outstanding stages](documentation/06-Development-Plan.md#outstanding-work)
-for visitor isolation, CI, final portfolio materials, and hosting.
+The public demo uses the same reconciliation engine and interface but accepts
+only the bundled fictional sample data. Private local development still supports
+uploads and Supabase PostgreSQL. The public service uses isolated temporary
+SQLite stores, not the live database. It runs as a single same-origin service
+and visitor history expires after an hour. See the
+[public demo deployment guide](documentation/08-Public-Demo.md).

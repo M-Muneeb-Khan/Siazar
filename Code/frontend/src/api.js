@@ -7,10 +7,23 @@ export class ApiError extends Error {
   }
 }
 
+let publicSession
+async function readyPublicSession() {
+  if (import.meta.env.VITE_SIAZAR_PUBLIC_DEMO !== 'true') return
+  // Establish the browser cookie before concurrent initial history and create calls.
+  if (!publicSession) {
+    publicSession = fetch(root + '?page_size=1').then(response => {
+      if (!response.ok) throw new ApiError('Demo is unavailable. Try again shortly.', response.status)
+    }).catch(error => { publicSession = undefined; throw error })
+  }
+  await publicSession
+}
+
 async function request(path = '', { method = 'GET', body, signal } = {}) {
   const multipart = body instanceof FormData
   let response
   try {
+    await readyPublicSession()
     response = await fetch(root + path, {
       method,
       signal,

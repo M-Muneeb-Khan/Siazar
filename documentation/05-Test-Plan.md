@@ -71,3 +71,16 @@ classification. The tests also checked source row references, UTF-8 and malforme
 input handling, size and row boundaries, mapping validation, duplicate blocking,
 exact SKU matching, and numeric validation. Application acceptance checks remain
 pending.
+
+## Stage 3 API integration results
+
+The full test command above passed all 21 tests: 12 engine tests and 9 FastAPI
+integration tests against temporary SQLite databases. The integration suite
+verified uploads, mapping validation, comparison and filtering, approvals,
+both exports, history after reopening the database, and cascading deletion.
+It also checked upload limits and malformed input, revision conflicts under
+concurrent review, rollback on invalid decisions, finalized run immutability,
+formula-like text handling, and exact decimal and integer exports.
+
+Browser, responsive layout, and representative performance checks are pending
+for later stages.

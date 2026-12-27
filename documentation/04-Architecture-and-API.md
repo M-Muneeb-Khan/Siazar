@@ -33,22 +33,22 @@ Siazar/
 
 Use a Python virtual environment rather than installing packages globally. Use a locked npm dependency file. No paid services, OAuth or container infrastructure needed for the initial working prototype.
 
-## Proposed API
+## Local API
 
 Base path: `/api/v1`. All JSON error responses return a readable message and, when available, field or source row details. Use 400 for invalid input, 404 for missing runs, 409 for invalid state/stale revision, 413 for oversized uploads and 422 for ambiguous/missing mapping.
 
 | Method and endpoint | Input | Result |
 |---|---|---|
 | POST /runs | optional currency, sample flag | 201: new run ID, status, revision |
-| PUT /runs/{id}/files/{kind} | multipart CSV; kind = inventory or supplier | 200: headers, row count, preview rows, updated revision |
+| PUT /runs/{id}/files/{kind} | multipart field `file`; kind = inventory or supplier; optional query `revision` | 200: headers, row count, up to five preview rows, mapping suggestions, updated revision |
 | PUT /runs/{id}/mapping | revision, both mappings | 200: validated mappings and revision |
 | POST /runs/{id}/compare | revision | 200: counts, classifications, revision |
-| GET /runs/{id}/items | optional classification, search, page | 200: items with old/new values, source row references and decision |
-| PUT /runs/{id}/decisions | revision, item IDs with approve/skip | 200: saved decisions and approval count |
+| GET /runs/{id}/items | optional classification, search, page, page_size | 200: items with old/new values, source row references and decision |
+| PUT /runs/{id}/decisions | revision and `decisions` array of `{item_id, decision}` objects | 200: saved decisions and approval count |
 | POST /runs/{id}/finalize | revision | 200: finalized summary; reject stale or repeat mutations |
 | GET /runs/{id}/export/inventory | finalized run | 200: CSV attachment |
 | GET /runs/{id}/export/exceptions | finalized run | 200: CSV attachment with source, row, SKU, reason and classification |
-| GET /runs | pagination | 200: run history |
+| GET /runs | page and page_size | 200: run history |
 | GET /runs/{id} | run ID | 200: metadata, counts, mappings and status |
 | DELETE /runs/{id} | explicit user action in app | 204: remove the run and related records |
 
@@ -100,3 +100,26 @@ Stock accepts unsigned whole numbers. Surrounding whitespace is stripped for
 validation and SKU matching, and original cells are kept in the parsed snapshot.
 Duplicate SKUs are grouped before row-level errors are classified, so a
 duplicate stays blocked and all its validation issues remain available.
+
+## Stage 3 workflow details
+
+Sample runs start at revision 0 with both fictional files loaded and their
+unambiguous mappings prefilled. Uploads to a regular run return mapping
+suggestions for the client to confirm. Replacing a file clears that file's
+mapping and invalidates the comparison and review decisions. The counterpart
+mapping stays available.
+
+Every successful upload, mapping confirmation, comparison, decision batch, and
+finalization increments the revision. Uploads accept an optional revision
+query parameter. Clients should supply it when replacing an input. Other
+mutations in the review workflow require the current revision in the JSON
+body. A repeated comparison requires a return to draft via an input or mapping
+change. Rejected requests preserve the previous revision and snapshot.
+
+Decision batches apply atomically. Only changed items can be approved, while
+`skip` records an explicit decision. Pending items are excluded from approved
+updates on finalization. Item responses include `id` and a `sources` object
+with separate inventory and supplier arrays. The convenient `inventory` and
+`supplier` fields are null when the corresponding source has zero or multiple
+rows. Individual source rows include their line number, price, stock, and
+field issues. The paginated responses include `page`, `page_size`, and `total`.

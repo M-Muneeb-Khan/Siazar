@@ -12,7 +12,7 @@ Code/.venv/bin/python -m pip --version
 Code/.venv/bin/python -c 'import csv, sqlite3; from decimal import Decimal; assert Decimal("19.99") + Decimal("0.01") == Decimal("20.00"); print("SQLite", sqlite3.sqlite_version)'
 ```
 
-To activate the environment in a shell, run `source Code/.venv/bin/activate`. The reconciliation engine uses Python's standard library. Backend and frontend dependencies will be added locally when their stages require them.
+To activate the environment in a shell, run `source Code/.venv/bin/activate`. The reconciliation engine uses Python's standard library. API and test dependencies are installed inside the virtual environment.
 
 | Directory | Purpose |
 |---|---|
@@ -23,9 +23,26 @@ To activate the environment in a shell, run `source Code/.venv/bin/activate`. Th
 
 Keep runtime uploads, exports and databases out of Git. The tracked fixture directory is for fictional data only.
 
-## Reconciliation engine
+## Run the local API
 
-Run the engine tests from the repository root.
+From the repository root, install dependencies and start the API on loopback.
+
+```sh
+cd Code
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
+```
+
+Open [the interactive API documentation](http://127.0.0.1:8000/docs). To try the
+fictional data, send `{"sample": true}` to `POST /api/v1/runs`, then use the
+returned ID and revision to compare. The default database is
+`Code/siazar.sqlite3` and is ignored by Git. Set `SIAZAR_DB` to use a different
+local file. Delete a run through the API to remove its snapshots and decisions.
+
+## Tests
+
+Run the engine and integration tests from the repository root. Integration tests
+create their own temporary SQLite databases.
 
 ```sh
 cd Code

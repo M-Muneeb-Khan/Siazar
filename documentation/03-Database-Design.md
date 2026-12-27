@@ -11,71 +11,34 @@ erDiagram
     RECONCILIATION_RUN ||--o{ IMPORT_FILE : contains
     IMPORT_FILE ||--o{ IMPORT_ROW : contains
     RECONCILIATION_RUN ||--o{ COMPARISON_ITEM : produces
-    IMPORT_ROW o|--o{ COMPARISON_ITEM : inventory_source
-    IMPORT_ROW o|--o{ COMPARISON_ITEM : supplier_source
+    COMPARISON_ITEM ||--o{ COMPARISON_SOURCE : links
+    IMPORT_ROW ||--o| COMPARISON_SOURCE : identifies
     COMPARISON_ITEM ||--o| REVIEW_DECISION : has
-
-    RECONCILIATION_RUN {
-        text id PK
-        text created_at
-        text status
-        text currency
-        int revision
-        text finalized_at
-    }
-    IMPORT_FILE {
-        text id PK
-        text run_id FK
-        text source_kind
-        text display_name
-        text headers_json
-        text mapping_json
-        int row_count
-    }
-    IMPORT_ROW {
-        text id PK
-        text file_id FK
-        int row_number
-        text original_values_json
-        text sku
-        text price_decimal
-        int stock_quantity
-        text validation_errors_json
-    }
-    COMPARISON_ITEM {
-        text id PK
-        text run_id FK
-        text inventory_row_id FK
-        text supplier_row_id FK
-        text sku
-        text classification
-        text reason
-    }
-    REVIEW_DECISION {
-        text item_id PK, FK
-        text decision
-        text decided_at
-    }
 ```
 
 ## Table notes
 
-| Table | Purpose and constraints |
+| Table | Key and purpose |
 |---|---|
-| reconciliation_run | One comparison session. Status: draft, compared, finalized. Revision increments when inputs or mappings change. |
-| import_file | Exactly one current inventory and one supplier file per run before comparison. Unique (run_id, source_kind). Store original ordered headers and confirmed mapping. |
-| import_row | One parsed source row. Unique (file_id, row_number). Preserve original field values and normalized values; invalid normalized fields may be null. Store canonical decimal prices as text to avoid floating point rounding. |
-| comparison_item | One item per unambiguous matched or unmatched SKU, or a blocked logical SKU group. Source pointers are nullable when no row exists or duplicates make a single pointer unsafe. Row-level errors remain on import rows. Blank SKU rows are reported independently. |
-| review_decision | Optional decision per comparison item; approve or skip. No record means pending. Only valid changed items can be approved. |
+| reconciliation_run | `id`. Stores timestamps, currency, status, and revision. |
+| import_file | `(run_id, kind)`. Stores display name, ordered headers, and confirmed mapping. |
+| import_row | `(run_id, kind, line_number)`. Stores original cells and, after comparison, normalized values and field issues. |
+| comparison_item | `(run_id, id)`. Stores SKU and classification. A blank SKU row is an independent item. |
+| comparison_source | `(run_id, item_id, kind, line_number)`. Links every source row to its item, including all rows in a duplicate group. Composite foreign keys enforce that sources and items belong to the same run. |
+| review_decision | `(run_id, item_id)`. Stores an optional approve or skip decision and its timestamp. Only valid changed items can be approved. |
 
-Enable SQLite foreign keys. A comparison item and its referenced import rows must belong to the same run; enforce this in the service and tests. Do not enforce unique SKU in import_row: we need to detect duplicates rather than discard evidence.
+SQLite foreign keys are enabled on each connection. Deleting a run cascades to
+its snapshots, items, source links and decisions. Prices and stock are stored
+as text after normalization to preserve exact decimal values and Python
+integers beyond SQLite's 64-bit integer range. The API serializes prices as
+strings and stock as integers.
 
 ## Consistency rules
 
 - For a valid SKU with exactly one row in each file, compare the normalized values.
 - A duplicate grouping is blocked. Do not pick a representative row to apply. Link all offending source row numbers in the exceptions report from the imported snapshots.
 - Changing a mapping or replacing an input clears stale comparison items and decisions within a transaction. Finalized runs cannot change.
-- Finalizing records the exact decisions atomically and freezes the snapshots. Export recomputes from the frozen inventory rows and approved comparisons, so retrying a download does not make additional changes.
+- Finalizing freezes the saved decisions and snapshots in a transaction. Export recomputes from the frozen inventory rows and approved comparisons, so retrying a download does not make additional changes.
 - Keep the original input ordering, including rows with missing or duplicate SKUs. Reports show source and row number rather than silently dropping rows.
 
 ## Storage and privacy

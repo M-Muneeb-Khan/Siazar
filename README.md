@@ -4,10 +4,13 @@ Siazar compares a supplier CSV with an existing inventory. An operator can
 review proposed price and stock changes by SKU, approve the ones to apply, and
 download an updated inventory CSV and an exceptions report.
 
+[Try the live Siazar demo](https://siazar.onrender.com) ·
 [Watch the current Siazar walkthrough (MP4)](documentation/media/Siazar-Portfolio.mp4) ·
 [Project and design documents](documentation/README.md)
 
 ![Stage 6 review screen showing a fictional comparison](documentation/media/review-changes.png)
+
+The live demo uses fictional data only, with isolated visitor sessions. Free hosting can take 50 seconds or more to wake after inactivity.
 
 The MP4 walkthrough shows the updated light workspace with fictional data. The screenshots and [original Stage 6 recording](documentation/media/siazar-demo.webm) preserve earlier development evidence.
 

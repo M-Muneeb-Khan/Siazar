@@ -47,5 +47,13 @@ Verify the hosted HTTPS URL in two independent browser profiles: the
 sample import, mapping, comparison, selected approval, download and reopen
 must work for each and no run ID or export from one visitor may be accessible
 to the other. Real uploads must fail. Check a cold visit after inactivity;
-free hosting can sleep. The Docker image and deployed URL have not yet
-been verified.
+free hosting can sleep. Deployed on Render's Free plan (Singapore) at [siazar.onrender.com](https://siazar.onrender.com).
+On December 27, 2026, the hosted HTTPS health endpoint returned 200, the
+public-mode frontend assets loaded, and two independent anonymous cookie
+sessions passed API isolation checks. The hosted fictional sample mapping,
+compare, approval, finalize, exact CSV export, exceptions report, and
+reopen passed; arbitrary uploads and blank runs were rejected. The test
+run was deleted afterwards. The actual Chromium UI workflow passed locally
+against the production build; a cold-start duration has not been measured.
+Render warns requests can be delayed 50 seconds or more after inactivity.
+No private database credentials were configured.

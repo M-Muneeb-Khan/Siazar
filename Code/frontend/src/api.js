@@ -55,3 +55,20 @@ export const api = {
   remove: (id) => request(`/${id}`, { method: 'DELETE' }),
   download: (id, kind) => `${root}/${id}/export/${kind}`,
 }
+
+const selectAllPageSize = 100
+
+export async function getUnapprovedChanges(runId) {
+  const pending = []
+  let page = 1
+  let total
+  do {
+    const result = await api.items(runId, { classification: 'changed', page, page_size: selectAllPageSize })
+    total = result.total
+    for (const item of result.items) {
+      if (item.decision !== 'approve') pending.push({ item_id: item.id, decision: 'approve' })
+    }
+    page += 1
+  } while ((page - 1) * selectAllPageSize < total)
+  return pending
+}

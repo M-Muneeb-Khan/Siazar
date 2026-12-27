@@ -5,22 +5,6 @@ import { Badge, ErrorNotice, Pager, Stats, classifications, fileKinds, formatCou
 
 const PAGE_SIZE = 15
 const empty = { items: [], total: 0 }
-const selectAllPageSize = 100
-
-export async function getUnapprovedChanges(runId) {
-  const pending = []
-  let page = 1
-  let total
-  do {
-    const result = await api.items(runId, { classification: 'changed', page, page_size: selectAllPageSize })
-    total = result.total
-    for (const item of result.items) {
-      if (item.decision !== 'approve') pending.push({ item_id: item.id, decision: 'approve' })
-    }
-    page += 1
-  } while ((page - 1) * selectAllPageSize < total)
-  return pending
-}
 
 function Values({ item, field }) {
   const getValue = (row) => field === 'stock' ? row?.stock_text ?? row?.stock : row?.price

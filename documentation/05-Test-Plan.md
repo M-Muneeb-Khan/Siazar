@@ -2,7 +2,7 @@
 
 Design draft 0.1 | 27 December 2026
 
-All cases below are planned. Record actual results and evidence after implementation; no tests have been run yet.
+The acceptance matrix tracks application-level checks. Stage 2 engine-only results are recorded below.
 
 ## Fixture
 
@@ -62,3 +62,12 @@ If only 00124 is approved, exported inventory has the original six rows and head
 2. API integration tests with a temporary SQLite database and sample/malformed uploads.
 3. Browser checks of the end-to-end flow, responsive layout and accessible controls.
 4. Record real terminal output, exported files and screen evidence once implemented. Flag any failure rather than claiming all requirements passed.
+
+## Stage 2 engine results
+
+`cd Code && .venv/bin/python -m unittest discover -s tests -v` passed all 12 tests.
+The fixture produced two changed items and one item in each remaining
+classification. The tests also checked source row references, UTF-8 and malformed
+input handling, size and row boundaries, mapping validation, duplicate blocking,
+exact SKU matching, and numeric validation. Application acceptance checks remain
+pending.

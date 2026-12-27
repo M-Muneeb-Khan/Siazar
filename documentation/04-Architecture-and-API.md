@@ -84,3 +84,19 @@ Example comparison item (synthetic):
 - Bind local API to localhost with a narrow CORS allowlist for the frontend during development; no secrets in JS or Git. Production deployment and multiuser security require separate review.
 - Audit counts and final decisions internally, without logging complete uploaded records unnecessarily.
 - API endpoint details may be refined during implementation; update this document when decisions change rather than silently diverging.
+
+## Stage 2 input handling
+
+The engine accepts comma-delimited UTF-8 CSVs with an optional UTF-8 BOM and a
+header row with distinct, nonblank column names. It skips completely empty
+lines and reports the first physical line of each CSV record. It enforces the
+5 MiB (5,242,880 byte) and 5,000 data row limits, with the standard-library CSV
+reader's field size limit also applying. Mapping suggestions use known header
+aliases and omit fields with multiple candidates. An operator can confirm
+distinct columns even when their names have no known alias.
+
+Prices accept unsigned decimal notation with a period as the decimal separator.
+Stock accepts unsigned whole numbers. Surrounding whitespace is stripped for
+validation and SKU matching, and original cells are kept in the parsed snapshot.
+Duplicate SKUs are grouped before row-level errors are classified, so a
+duplicate stays blocked and all its validation issues remain available.

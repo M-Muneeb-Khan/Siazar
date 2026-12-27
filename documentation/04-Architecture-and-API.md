@@ -1,0 +1,86 @@
+# Siazar | Architecture and API contract
+
+Design draft 0.1 | 27 December 2026
+
+## System overview
+
+```mermaid
+flowchart LR
+    U[Inventory operator] --> UI[React + Vite interface]
+    UI <--> API[FastAPI HTTP API]
+    API --> V[CSV parser and validator]
+    V --> E[Reconciliation engine]
+    API <--> DB[(SQLite local history)]
+    E --> DB
+    API --> X[CSV export service]
+    X --> UI
+```
+
+Keep the first release simple. React handles upload, mapping, review and history screens. FastAPI owns the validation, comparison, approvals and export rules. SQLite saves local run records. The reconciliation engine should be pure Python functions that can be unit tested independently of the API and database.
+
+## Expected development layout
+
+```text
+Siazar/
+  documentation/
+  Code/
+    frontend/
+    backend/
+    tests/
+    fixtures/
+    README.md
+```
+
+Use a Python virtual environment rather than installing packages globally. Use a locked npm dependency file. No paid services, OAuth or container infrastructure needed for the initial working prototype.
+
+## Proposed API
+
+Base path: `/api/v1`. All JSON error responses return a readable message and, when available, field or source row details. Use 400 for invalid input, 404 for missing runs, 409 for invalid state/stale revision, 413 for oversized uploads and 422 for ambiguous/missing mapping.
+
+| Method and endpoint | Input | Result |
+|---|---|---|
+| POST /runs | optional currency, sample flag | 201: new run ID, status, revision |
+| PUT /runs/{id}/files/{kind} | multipart CSV; kind = inventory or supplier | 200: headers, row count, preview rows, updated revision |
+| PUT /runs/{id}/mapping | revision, both mappings | 200: validated mappings and revision |
+| POST /runs/{id}/compare | revision | 200: counts, classifications, revision |
+| GET /runs/{id}/items | optional classification, search, page | 200: items with old/new values, source row references and decision |
+| PUT /runs/{id}/decisions | revision, item IDs with approve/skip | 200: saved decisions and approval count |
+| POST /runs/{id}/finalize | revision | 200: finalized summary; reject stale or repeat mutations |
+| GET /runs/{id}/export/inventory | finalized run | 200: CSV attachment |
+| GET /runs/{id}/export/exceptions | finalized run | 200: CSV attachment with source, row, SKU, reason and classification |
+| GET /runs | pagination | 200: run history |
+| GET /runs/{id} | run ID | 200: metadata, counts, mappings and status |
+| DELETE /runs/{id} | explicit user action in app | 204: remove the run and related records |
+
+Example mapping body:
+
+```json
+{
+  "revision": 2,
+  "inventory": {"sku":"SKU","price":"Retail Price","stock":"On Hand"},
+  "supplier": {"sku":"Product Code","price":"New Price","stock":"Available"}
+}
+```
+
+Example comparison item (synthetic):
+
+```json
+{
+  "sku": "00124",
+  "classification": "changed",
+  "inventory": {"price": "19.99", "stock": 10},
+  "supplier": {"price": "21.49", "stock": 8},
+  "decision": null,
+  "selectable": true
+}
+```
+
+## Implementation rules
+
+- Validate required mappings and enforce the state transition draft > compared > finalized. Replacement inputs and mapping changes may move a nonfinalized run back to draft.
+- Keep pure parsing/normalization, reconciliation, storage and CSV export modules separate. Compare using Decimal and integer quantities; serialize prices as strings.
+- Enforce file and row limits on the server. Do not trust MIME type, file name, formulas or values from client input. Parse as CSV only; reject unsupported encoding or explain it.
+- Escape formula-like text fields when generating spreadsheet-readable CSV, including leading equals, plus, minus, at sign and control characters, while preserving validated numeric fields.
+- Bind local API to localhost with a narrow CORS allowlist for the frontend during development; no secrets in JS or Git. Production deployment and multiuser security require separate review.
+- Audit counts and final decisions internally, without logging complete uploaded records unnecessarily.
+- API endpoint details may be refined during implementation; update this document when decisions change rather than silently diverging.

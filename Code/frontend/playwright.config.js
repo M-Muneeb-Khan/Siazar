@@ -16,7 +16,7 @@ export default defineConfig({
       gracefulShutdown: { signal: 'SIGINT', timeout: 3000 },
     },
     {
-      command: 'npm run dev -- --port 5175',
+      command: 'npm run dev -- --port 5175 --bypass-lock',
       env: { SIAZAR_API_TARGET: 'http://127.0.0.1:8015' },
       url: 'http://127.0.0.1:5175',
       gracefulShutdown: { signal: 'SIGINT', timeout: 3000 },

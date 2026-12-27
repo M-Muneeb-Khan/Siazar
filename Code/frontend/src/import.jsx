@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { ArrowLeft, ArrowRight, FileSpreadsheet, FlaskConical, Upload } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, FileSpreadsheet, FlaskConical, Upload } from 'lucide-react'
 import { fields, fileKinds, formatCount } from './shared'
 
 const sizeLabel = (bytes) => new Intl.NumberFormat(undefined, {
@@ -31,12 +31,11 @@ function UploadCard({ title, file, bytes, onFile, busy }) {
           event.target.value = ''
         }}
       />
-      <span className="upload-icon"><Upload size={19} /></span>
       <strong className="file-name">{file?.display_name || 'Drop a CSV here'}</strong>
       <span className="muted">{file
         ? [`${formatCount(file.row_count)} rows`, bytes !== undefined && sizeLabel(bytes)].filter(Boolean).join(' · ')
         : 'Choose a file or drag it here'}</span>
-      <span className="button small">{file ? 'Replace file' : 'Choose CSV'}</span>
+      <span className="button small"><Upload size={15} />{file ? 'Replace file' : 'Choose CSV'}</span>
     </label>
   </section>
 }
@@ -71,10 +70,13 @@ function MappingCard({ title, file, mapping, onChange, busy }) {
     <div className="mapping-fields">
       {fields.map(([field, label]) => <label key={field}>
         <span>{label}</span>
-        <select value={mapping[field] || ''} disabled={busy} onChange={(event) => onChange(field, event.target.value)}>
-          <option value="">Choose a column</option>
-          {file.headers.map((header) => <option key={header} value={header}>{header}</option>)}
-        </select>
+        <span className="select-control">
+          <select value={mapping[field] || ''} disabled={busy} onChange={(event) => onChange(field, event.target.value)}>
+            <option value="">Choose a column</option>
+            {file.headers.map((header) => <option key={header} value={header}>{header}</option>)}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </span>
       </label>)}
     </div>
     <div className="preview">

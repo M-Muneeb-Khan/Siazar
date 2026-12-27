@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownToLine, ArrowLeft, ArrowRight, CheckCheck, FileSpreadsheet, Search } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, ArrowRight, CheckCheck, ChevronDown, FileSpreadsheet, Search } from 'lucide-react'
 import { api } from './api'
-import { Badge, ErrorNotice, Pager, Stats, classifications, fileKinds, formatCount } from './shared'
+import { Badge, ErrorNotice, Pager, ReviewSummary, classifications, fileKinds, formatCount } from './shared'
 
 const PAGE_SIZE = 15
 const empty = { items: [], total: 0 }
@@ -58,25 +58,30 @@ export function ReviewView({ run, busy, readOnly = false, onDecision, onBulk, on
   }, [run.id, queryKey, viewKey, filter, search, page])
 
   return <>
-    <Stats counts={run.counts} />
+    <ReviewSummary counts={run.counts} />
     <section className="panel results" aria-labelledby="results-heading">
-      <div className="results-heading">
-        <h2 id="results-heading">Comparison results</h2>
-        {!readOnly && <button className="button small" type="button"
-          disabled={busy || run.approval_count === run.counts.changed} onClick={onBulk}>
-          <CheckCheck size={16} /> Approve all {formatCount(run.counts.changed)} changes
-        </button>}
-      </div>
-      <div className="filters">
-        <label className="search"><Search size={16} /><input type="search" aria-label="Search by SKU"
-          placeholder="Search by SKU" maxLength={255} value={search}
-          onChange={(event) => { setSearch(event.target.value); setPage(1) }} /></label>
-        <select value={filter} aria-label="Filter by classification" onChange={(event) => {
-          setFilter(event.target.value); setPage(1)
-        }}>
-          <option value="">All classifications</option>
-          {Object.entries(classifications).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
+      <div className={readOnly ? 'review-toolbar read-only' : 'review-toolbar'}>
+        <div className="results-heading">
+          <h2 id="results-heading">Comparison results</h2>
+          {!readOnly && <button className="button primary" type="button"
+            disabled={busy || run.approval_count === run.counts.changed} onClick={onBulk}>
+            <CheckCheck size={16} /> Approve all {formatCount(run.counts.changed)} changes
+          </button>}
+        </div>
+        <div className="filters">
+          <label className="search"><Search size={16} /><input type="search" aria-label="Search by SKU"
+            placeholder="Search by SKU" maxLength={255} value={search}
+            onChange={(event) => { setSearch(event.target.value); setPage(1) }} /></label>
+          <div className="select-control review-classification">
+            <select value={filter} aria-label="Filter by classification" onChange={(event) => {
+              setFilter(event.target.value); setPage(1)
+            }}>
+              <option value="">All classifications</option>
+              {Object.entries(classifications).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+            <ChevronDown size={14} aria-hidden="true" />
+          </div>
+        </div>
       </div>
       {activeError && <div className="table-state">
         <ErrorNotice error={activeError} />
@@ -86,20 +91,28 @@ export function ReviewView({ run, busy, readOnly = false, onDecision, onBulk, on
         ? <p className="table-state muted" role="status">{loading ? 'Loading results…' : 'No matching rows.'}</p>
         : !activeError && <div className="table-scroll" tabIndex={0} role="region" aria-label="Comparison results table">
           <table className="data-table">
-            <thead><tr><th scope="col">SKU</th><th scope="col">Price · {run.currency}</th><th scope="col">Stock</th><th scope="col">Status</th><th scope="col">Approved</th></tr></thead>
-            <tbody>{data.items.map((item) => <tr key={item.id}>
-              <th scope="row" className="sku">{item.sku || 'Missing SKU'}</th>
-              <td><Values item={item} field="price" /></td>
-              <td><Values item={item} field="stock" /></td>
-              <td><Badge value={item.classification} /><SourceDetails item={item} /></td>
-              <td><input type="checkbox" checked={item.decision === 'approve'}
+            <thead><tr>
+              {!readOnly && <th scope="col" className="approval-column"><span className="visually-hidden">Approved</span></th>}
+              <th scope="col">SKU</th><th scope="col">Price · {run.currency}</th><th scope="col">Stock</th><th scope="col">Status</th>
+              {readOnly && <th scope="col">Approved</th>}
+            </tr></thead>
+            <tbody>{data.items.map((item) => {
+              const approval = <td className="approval-column"><input type="checkbox" checked={item.decision === 'approve'}
                 disabled={readOnly || !item.selectable}
                 aria-disabled={busy || loading || undefined}
                 aria-label={`Approve ${item.sku || 'missing SKU'}`}
                 onChange={(event) => {
                   if (!busy && !loading) onDecision(item.id, event.target.checked ? 'approve' : 'skip')
                 }} /></td>
-            </tr>)}</tbody>
+              return <tr key={item.id}>
+                {!readOnly && approval}
+                <th scope="row" className="sku">{item.sku || 'Missing SKU'}</th>
+                <td><Values item={item} field="price" /></td>
+                <td><Values item={item} field="stock" /></td>
+                <td><Badge value={item.classification} /><SourceDetails item={item} /></td>
+                {readOnly && approval}
+              </tr>
+            })}</tbody>
           </table>
         </div>}
       <Pager page={page} pageSize={PAGE_SIZE} total={data.total} busy={busy || loading} onPage={setPage} />
@@ -115,11 +128,10 @@ export function ReviewView({ run, busy, readOnly = false, onDecision, onBulk, on
 export function ExportView({ run, onHistory, onNew }) {
   return <>
     <div className="panel export-panel">
-      <span className="upload-icon"><CheckCheck size={21} /></span>
       <div><h2>Ready to download</h2><p className="muted">{formatCount(run.approval_count)} approved SKU {run.approval_count === 1 ? 'change' : 'changes'} applied to the inventory export.</p></div>
       <div className="download-list">
         {[['inventory', 'Updated inventory'], ['exceptions', 'Exceptions report']].map(([kind, label]) => (
-          <a key={kind} className="button" download href={api.download(run.id, kind)}>
+          <a key={kind} className={`button ${kind === 'inventory' ? 'primary' : ''}`} download href={api.download(run.id, kind)}>
             <FileSpreadsheet size={17} /><span>{label}</span><ArrowDownToLine size={16} />
           </a>
         ))}

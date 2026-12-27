@@ -30,22 +30,21 @@ Use small, meaningful commits rather than one final code dump. Example progressi
 
 Do not start another portfolio project until this one has a functioning import, mapping, comparison and export, a consistent UI and credible tests. A clean, working v1 matters more than extra features.
 
-## Hosted demo decision
+## Storage and hosting status
 
-The portfolio version uses fictional inventory. Keep SQLite when moving it
-online so the demo can run independently of the developer's laptop. Use a
-single long-running application instance with HTTPS. Serve the built React
-client and the FastAPI routes on the same origin. Configure `SIAZAR_DB` to
-point to a file on the host's persistent volume so runs survive restarts and
-redeploys.
+SQLite is the local default. Supabase PostgreSQL is an optional backend and
+was verified in Stage 7 with fictional data, including persistence after
+an API restart. The public demo is still pending. See the
+[PostgreSQL migration guide](07-PostgreSQL-Migration.md).
 
-Before sharing a public URL, scope runs to the visitor's session, limit the
-public workflow to the bundled fixtures, and expire saved demo runs. Verify
-the deployed sample workflow and restart behavior with fictional data.
-Hosting provider selection and deployment are a follow-up. The current
-portfolio deliverables are local setup, test evidence, screenshots, and a
-recorded walkthrough.
+## Outstanding work
 
-PostgreSQL is also available as an optional backend for the fictional demo.
-See the [Supabase migration guide](07-PostgreSQL-Migration.md) to try it before
-choosing storage for a hosted deployment.
+| Stage | Status | Finish condition |
+| --- | --- | --- |
+| 8 · Visitor isolation | Pending | Give each browser session its own demo runs. Enforce ownership across listing, detail, mutations, deletion, and exports. Restrict the public workflow to bundled fictional fixtures and expire abandoned runs. Verify isolation with independent browser sessions. |
+| 10 · CI | Pending | Automate the frontend build, Python tests, and Playwright workflows. Exercise PostgreSQL against a disposable test database with fictional data. |
+| 11 · Final video and landing page | Pending | Record a new walkthrough of the current UI and prepare the landing page with current screenshots, setup context, and verified results. |
+| 12 · Hosting | Pending | Choose the host after isolation and CI pass. Serve the React build and FastAPI on the same HTTPS origin, keep the database credential in the host's secrets, and verify the hosted sample workflow and restart persistence before sharing a public URL. |
+
+The current UI pass covers upload, mapping, review, export, and history.
+The Stage 6 screenshots and recording document the earlier portfolio build.

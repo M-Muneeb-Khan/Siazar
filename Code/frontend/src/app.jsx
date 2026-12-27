@@ -145,7 +145,7 @@ export default function App() {
       <div><h1 ref={heading} tabIndex={-1}>{title}</h1><p>{description}</p></div>
       {run && view !== 'history' && <span className="run-reference">{runLabel(run)}</span>}
     </div>
-    {view !== 'history' && <Steps current={view} />}
+    {view !== 'history' && view !== 'review' && <Steps current={view} />}
     <ErrorNotice error={error} retry={error?.status === 409 && run ? () => loadRun(run.id) : undefined} />
     <div className="operation-status" role="status">{busy}</div>
     {view === 'upload' && <div className="upload-layout">

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import {
-  ArrowLeftRight, ChevronLeft, ChevronRight, CircleAlert, Clock3, FileCheck2,
-  GitCompareArrows, LayoutGrid, Package,
+  ChevronLeft, ChevronRight, CircleAlert, Clock3, LayoutGrid, Package,
 } from 'lucide-react'
 
 export const fileKinds = [
@@ -79,7 +78,6 @@ export function Shell({ history, busy, onNew, onHistory, children }) {
       </nav>
     </aside>
     <main id="workspace" className="workspace" tabIndex={-1}>
-      <div className="topbar"><GitCompareArrows size={17} /><span>Inventory reconciliation</span></div>
       <div className="content">{children}</div>
     </main>
   </div>
@@ -95,16 +93,14 @@ export function Steps({ current }) {
   </ol>
 }
 
-export function Stats({ counts }) {
+export function ReviewSummary({ counts }) {
   const metrics = [
-    ['Changed', counts.changed, ArrowLeftRight, 'blue'],
-    ['Unchanged', counts.unchanged, FileCheck2, 'neutral'],
-    ['Unmatched', counts['inventory-only'] + counts['supplier-only'], Package, 'purple'],
-    ['Exceptions', counts.invalid + counts.duplicate, CircleAlert, 'amber'],
+    ['Changed', counts.changed],
+    ['Unchanged', counts.unchanged],
+    ['Unmatched', counts['inventory-only'] + counts['supplier-only']],
+    ['Exceptions', counts.invalid + counts.duplicate],
   ]
-  return <dl className="stats">
-    {metrics.map(([label, value, Icon, tone]) => <div key={label} className={`stat stat-${tone}`}>
-      <dt><Icon size={16} />{label}</dt><dd>{formatCount(value)}</dd>
-    </div>)}
+  return <dl className="review-summary" aria-label="Comparison totals">
+    {metrics.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{formatCount(count)}</dd></div>)}
   </dl>
 }

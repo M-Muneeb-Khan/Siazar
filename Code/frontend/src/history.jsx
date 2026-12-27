@@ -41,7 +41,7 @@ export function History({ recent = false, busy, version, onOpen, onDelete, onNew
 
   return <section className="panel history-panel" aria-label="Saved runs">
     <div className="results-heading"><h2>Saved runs</h2>
-      <button type="button" className="button small" disabled={busy} onClick={onNew}><Plus size={16} /> New run</button>
+      <button type="button" className="button primary small" disabled={busy} onClick={onNew}><Plus size={16} /> New run</button>
     </div>
     {state || <div className="table-scroll" tabIndex={0} role="region" aria-label="Run history table">
       <table className="data-table">

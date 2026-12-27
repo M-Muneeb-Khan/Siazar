@@ -4,14 +4,16 @@ Siazar compares a supplier CSV with an existing inventory. An operator can
 review proposed price and stock changes by SKU, approve the ones to apply, and
 download an updated inventory CSV and an exceptions report.
 
-[Watch the short walkthrough](documentation/media/siazar-demo.webm) ·
+[Watch the Stage 6 walkthrough](documentation/media/siazar-demo.webm) ·
 [Project and design documents](documentation/README.md)
 
-![Siazar review screen showing two changes, two unmatched SKUs, and two blocked items](documentation/media/review-changes.png)
+![Stage 6 review screen showing a fictional comparison](documentation/media/review-changes.png)
+
+The walkthrough and screenshots are from the Stage 6 portfolio build.
 
 ## Try the demo locally
 
-Start the API from the repository root.
+Start the API from the repository root. It uses SQLite by default.
 
 ```sh
 cd Code
@@ -39,8 +41,15 @@ The example uses fictional inventory. See the
 React and Vite provide the workspace. FastAPI validates uploads and handles
 the review workflow. A pure Python engine compares exact, case-sensitive
 SKUs after trimming outer whitespace. Price uses decimal arithmetic and
-stock uses whole numbers. SQLite keeps imported snapshots, comparison results,
-and approvals so finalized exports can be reproduced.
+stock uses whole numbers. The SQLite and PostgreSQL adapters save imported
+snapshots, comparison results, and approvals so finalized exports can be
+reproduced.
+
+To use Supabase PostgreSQL, copy [the environment template](Code/.env.example)
+to the ignored `Code/.env`, set the server-side `SIAZAR_DATABASE_URL`, and
+apply the schema before starting FastAPI. See the
+[PostgreSQL migration guide](documentation/07-PostgreSQL-Migration.md) for
+TLS setup, verification, and rollback to SQLite.
 
 Siazar accepts UTF-8 CSVs up to **5 MiB and 5,000 data rows per file**.
 Only approved changes are applied. Invalid rows and duplicate SKUs are
@@ -59,5 +68,10 @@ fictional fixture, and both reports were identical after reopening the run.
 The median API comparison time across five local trials was **0.162 seconds**
 for two 5,000-row CSVs. [Acceptance matrix and benchmark details](documentation/05-Test-Plan.md)
 
-The portfolio demo currently runs locally. The hosted-demo plan retains
-SQLite and uses fictional data. [Hosting decision](documentation/06-Development-Plan.md#hosted-demo-decision)
+Stage 7 verified the fictional workflow on Supabase PostgreSQL 17.12. The
+finalized run remained in history after an API restart, and both CSV
+downloads were byte-identical. [Supabase verification results](documentation/07-PostgreSQL-Migration.md#stage-7-supabase-verification)
+
+The demo runs locally. See the
+[outstanding stages](documentation/06-Development-Plan.md#outstanding-work)
+for visitor isolation, CI, final portfolio materials, and hosting.

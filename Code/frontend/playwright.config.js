@@ -10,15 +10,8 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: [
-        '../.venv/bin/python -c',
-        "'from tempfile import TemporaryDirectory; from pathlib import Path;",
-        'from backend.api import create_app; import uvicorn;',
-        'tmp = TemporaryDirectory();',
-        'uvicorn.run(create_app(Path(tmp.name) / "acceptance.sqlite3"), host="127.0.0.1", port=8015)\'',
-      ].join(' '),
-      cwd: '../frontend',
-      env: { PYTHONPATH: '..' },
+      command: '.venv/bin/python -m tests.serve_browser_tests',
+      cwd: '..',
       url: 'http://127.0.0.1:8015/api/v1/runs',
       gracefulShutdown: { signal: 'SIGINT', timeout: 3000 },
     },

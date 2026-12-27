@@ -16,3 +16,5 @@ Status: MVP scope agreed on 27 December 2026. Design documents are proposals for
 Work on the implementation in a separate `Code/` folder. Keep the documentation and implementation under one Git repository when ready, so requirements and code can be reviewed together.
 
 Siazar is the project name agreed on 27 December 2026. The preliminary name search did not identify an exact inventory software match; this is not trademark clearance.
+
+[Optional PostgreSQL storage and migration guide](07-PostgreSQL-Migration.md)

@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
 import csv
 import io
+import os
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -22,10 +22,15 @@ MAPPING = {
 
 
 class ApiIntegrationTests(unittest.TestCase):
+    integrity_error = sqlite3.IntegrityError
+
     def setUp(self):
+        self.store = self.make_store()
+        self.client = self.enterContext(TestClient(create_app(store=self.store)))
+
+    def make_store(self):
         temp = self.enterContext(TemporaryDirectory())
-        self.database = Path(temp) / "integration.sqlite3"
-        self.client = self.enterContext(TestClient(create_app(self.database)))
+        return RunStore(Path(temp) / "integration.sqlite3")
 
     def request(self, method, path, status=200, **kwargs):
         response = self.client.request(method, path, **kwargs)
@@ -109,7 +114,7 @@ class ApiIntegrationTests(unittest.TestCase):
         )
         self.assertEqual({row["sku"] for row in report}, {"S-004", "S-005", "S-006", "NEW-01"})
 
-        with TestClient(create_app(self.database)) as restarted:
+        with TestClient(create_app(store=self.store)) as restarted:
             self.assertEqual(restarted.get(ROOT).json()["runs"], [finalized])
             self.assertEqual(restarted.get(path + "/export/inventory").content, export.content)
             self.assertEqual(restarted.get(path + "/export/exceptions").content, exceptions.content)
@@ -241,27 +246,43 @@ class ApiIntegrationTests(unittest.TestCase):
         rows = list(csv.reader(io.StringIO(self.request("GET", path + "/export/inventory").text)))
         self.assertEqual(rows[1], ["001", "0.00000001", str(stock)])
 
+    def test_long_unicode_skus_match_exactly_and_search_is_literal(self):
+        path, _ = self.new_run()
+        sku = "Áb_%001" + "".join(f"{index:04x}" for index in range(1_000))
+        inventory = f"SKU,Price,Stock\n{sku},1,2\n".encode()
+        supplier = f"Product Code,New Price,Available\n {sku} ,2,3\n{sku.lower()},1,2\n".encode()
+        self.upload(path, "inventory", inventory)
+        uploaded = self.upload(path, "supplier", supplier)
+        mapped = self.request("PUT", path + "/mapping", json={
+            "revision": uploaded["revision"], **MAPPING,
+        }).json()
+        result = self.request("POST", path + "/compare", json={"revision": mapped["revision"]}).json()
+        self.assertEqual(result["counts"]["changed"], 1)
+        self.assertEqual(result["counts"]["supplier-only"], 1)
+        matches = self.request("GET", path + "/items", params={"search": "ÁB_%001"}).json()
+        self.assertEqual([item["sku"] for item in matches["items"]], [sku])
+        self.assertEqual(self.request("GET", path + "/items", params={"search": "\x00"}).json()["total"], 0)
+
     def test_database_rejects_cross_run_source_and_cascades_deletion(self):
         path, reviewed = self.compare_sample()
-        _, other = self.compare_sample()
+        _, other = self.new_run(sample=True)
         item = next(item for item in self.request("GET", path + "/items").json()["items"]
                     if item["selectable"])
         self.decide(path, reviewed["revision"], [(item["id"], "approve")])
-        with closing(RunStore(self.database)._connect()) as db:
-            with self.assertRaises(sqlite3.IntegrityError), db:
-                db.execute(
-                    "INSERT INTO comparison_source VALUES (?, ?, ?, ?)",
-                    (other["id"], item["id"], "inventory", 2),
-                )
+        with self.assertRaises(self.integrity_error), self.store._transaction(write=True) as db:
+            db.execute(
+                "INSERT INTO comparison_source VALUES (?, ?, ?, ?)",
+                (other["id"], item["id"], "inventory", 2),
+            )
         self.request("DELETE", path, 204)
         self.request("GET", path, 404)
-        with closing(RunStore(self.database)._connect()) as db:
+        with self.store._transaction() as db:
             for table in ("import_file", "import_row", "comparison_item", "comparison_source",
                           "review_decision"):
                 with self.subTest(table=table):
                     self.assertEqual(db.execute(
-                        f"SELECT COUNT(*) FROM {table} WHERE run_id = ?", (reviewed["id"],),
-                    ).fetchone()[0], 0)
+                        f"SELECT COUNT(*) AS total FROM {table} WHERE run_id = ?", (reviewed["id"],),
+                    ).fetchone()["total"], 0)
         self.assertEqual(self.request("GET", ROOT, params={"page_size": 1}).json()["total"], 1)
 
     def test_json_errors_and_local_cors(self):
@@ -274,3 +295,22 @@ class ApiIntegrationTests(unittest.TestCase):
             })
             self.assertEqual(response.headers.get("access-control-allow-origin"),
                              origin if status == 200 else None)
+
+
+def load_tests(loader, suite, _pattern):
+    database_url = os.environ.get("SIAZAR_TEST_POSTGRES_URL")
+    if not database_url:
+        return suite
+
+    import psycopg
+
+    from tests.postgres_support import temporary_postgres_store
+
+    class PostgresApiIntegrationTests(ApiIntegrationTests):
+        integrity_error = psycopg.IntegrityError
+
+        def make_store(self):
+            return self.enterContext(temporary_postgres_store(database_url))
+
+    suite.addTests(loader.loadTestsFromTestCase(PostgresApiIntegrationTests))
+    return suite

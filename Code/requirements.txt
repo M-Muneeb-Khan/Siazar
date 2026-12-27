@@ -8,6 +8,7 @@ httpcore2==2.18.2
 httpx2==2.18.2
 idna==3.22
 opentelemetry-api==1.46.2
+psycopg[binary]==3.3.11
 pydantic==2.14.4
 pydantic_core==2.50.5
 python-multipart==0.0.37

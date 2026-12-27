@@ -17,7 +17,7 @@ from starlette.exceptions import HTTPException
 from .csv_export import exceptions_csv, inventory_csv
 from .csv_import import MAX_BYTES, CsvImportError, MappingError, parse_csv
 from .reconciliation import Classification
-from .storage import KINDS, RunError, RunStore
+from .storage import KINDS, BaseRunStore, RunError, RunStore
 
 CODE_DIR = Path(__file__).resolve().parents[1]
 PREFIX = "/api/v1"
@@ -89,9 +89,16 @@ class UploadLimit:
         await self.app(scope, replay, send)
 
 
-def create_app(database_path: Path | None = None) -> FastAPI:
-    path = database_path or Path(os.environ.get("SIAZAR_DB", CODE_DIR / "siazar.sqlite3"))
-    store = RunStore(path)
+def create_app(database_path: Path | None = None, *, store: BaseRunStore | None = None) -> FastAPI:
+    if store is None:
+        database_url = os.environ.get("SIAZAR_DATABASE_URL") if database_path is None else None
+        if database_url:
+            from .postgres_storage import PostgresRunStore
+
+            store = PostgresRunStore(database_url)
+        else:
+            path = database_path or Path(os.environ.get("SIAZAR_DB", CODE_DIR / "siazar.sqlite3"))
+            store = RunStore(path)
 
     @asynccontextmanager
     async def lifespan(_app):

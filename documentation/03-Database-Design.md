@@ -4,7 +4,7 @@ Design draft 0.1 | 27 December 2026
 
 ## Why use a database?
 
-The CSVs are inputs, not the source of truth after review. SQLite stores each reconciliation run, imported snapshots and decisions. This makes it possible to reopen an earlier run and reproduce its export while leaving its uploaded files untouched.
+The CSVs are inputs, not the source of truth after review. The database stores each reconciliation run, imported snapshots and decisions. This makes it possible to reopen an earlier run and reproduce its export while leaving its uploaded files untouched.
 
 ```mermaid
 erDiagram
@@ -44,3 +44,21 @@ strings and stock as integers.
 ## Storage and privacy
 
 Use an application-local SQLite file ignored by Git. Keep data for local review, provide a delete-run control before using real datasets, and never reuse real supplier/CV/client exports in the public demo. A public deployment would need independent sessions and data retention controls; that is a follow-up design decision, not part of this local MVP.
+
+## PostgreSQL storage option
+
+The PostgreSQL adapter uses the same logical tables and composite foreign keys
+inside a private application schema. Original cells, normalized prices and
+normalized stock retain their existing storage representations. Python
+continues to compare prices as Decimal and use integer quantities. The API
+continues to return prices as strings and stock as integers, with exact
+stock text for display.
+
+SQLite reserves a write transaction with BEGIN IMMEDIATE. PostgreSQL uses
+READ COMMITTED for writes and locks the run row before checking state or
+revision. Edits, invalidation, review decisions, and finalization remain
+atomic. Independent runs can write concurrently. PostgreSQL uses a read-only
+REPEATABLE READ transaction for multi-query reads so an export, item page,
+or run summary sees one snapshot.
+
+See the [migration and rollback guide](07-PostgreSQL-Migration.md).

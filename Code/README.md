@@ -94,3 +94,10 @@ cd Code
 
 The benchmark generates both fictional inputs in memory and uses a temporary
 SQLite database. Recorded results are in the [test plan](../documentation/05-Test-Plan.md).
+
+## PostgreSQL option
+
+To use Supabase PostgreSQL, put the backend database URI in an ignored
+`Code/.env` based on `Code/.env.example`. See the
+[PostgreSQL migration guide](../documentation/07-PostgreSQL-Migration.md)
+for schema installation, isolated tests, and SQLite rollback.

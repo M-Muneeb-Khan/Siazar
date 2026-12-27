@@ -10,13 +10,13 @@ flowchart LR
     UI <--> API[FastAPI HTTP API]
     API --> V[CSV parser and validator]
     V --> E[Reconciliation engine]
-    API <--> DB[(SQLite local history)]
+    API <--> DB[(SQLite or PostgreSQL history)]
     E --> DB
     API --> X[CSV export service]
     X --> UI
 ```
 
-Keep the first release simple. React handles upload, mapping, review and history screens. FastAPI owns the validation, comparison, approvals and export rules. SQLite saves local run records. The reconciliation engine should be pure Python functions that can be unit tested independently of the API and database.
+Keep the first release simple. React handles upload, mapping, review and history screens. FastAPI owns the validation, comparison, approvals and export rules. SQLite or PostgreSQL saves run records. The reconciliation engine should be pure Python functions that can be unit tested independently of the API and database.
 
 ## Expected development layout
 
@@ -131,3 +131,17 @@ Vite proxies `/api` to FastAPI on loopback. Run detail with
 for each uploaded file, so draft runs can resume mapping from history. Each
 comparison source also includes `stock_text`, the exact integer as decimal
 text for display in JavaScript. The existing `stock` field remains an integer.
+
+## Storage adapters
+
+SQLite is the default. If `SIAZAR_DATABASE_URL` is set, FastAPI connects to
+PostgreSQL through Psycopg using a backend-only credential. A Supabase
+database can be used via its direct connection or session pooler. Both
+adapters share the run workflow, preserve the HTTP contract, and call the
+same parser, reconciliation engine, and CSV renderers. The frontend continues
+to call FastAPI for every operation.
+
+PostgreSQL checks revisions under a per-run row lock and uses transaction
+snapshots for reads. Comparison writes and source retrieval are batched
+to avoid one database exchange per CSV row. See the
+[PostgreSQL migration guide](07-PostgreSQL-Migration.md) for setup and verification.

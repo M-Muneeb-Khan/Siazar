@@ -24,26 +24,17 @@ def now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-class RunStore:
-    def __init__(self, path: Path):
-        self.path = path
+class BaseRunStore:
+    """Shared run workflow for the SQLite and PostgreSQL stores."""
+
+    _row_lock = ""
+    _sku_search = "instr(lower(c.sku), lower(?)) > 0"
 
     def initialize(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(self._connect()) as db:
-            db.executescript(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+        raise NotImplementedError
 
-    def _connect(self):
-        db = sqlite3.connect(self.path)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys = ON")
-        return db
-
-    @contextmanager
     def _transaction(self, *, write=False):
-        with closing(self._connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            yield db
+        raise NotImplementedError
 
     def create(self, currency, sample):
         run_id = uuid4().hex
@@ -63,7 +54,7 @@ class RunStore:
                    ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?""",
                 (page_size, (page - 1) * page_size),
             ).fetchall()
-            total = db.execute("SELECT COUNT(*) FROM reconciliation_run").fetchone()[0]
+            total = db.execute("SELECT COUNT(*) AS total FROM reconciliation_run").fetchone()["total"]
             return {
                 "runs": [self._detail(db, row["id"]) for row in ids],
                 "page": page,
@@ -77,7 +68,7 @@ class RunStore:
 
     def delete(self, run_id):
         with self._transaction(write=True) as db:
-            self._run(db, run_id)
+            self._run(db, run_id, lock=True)
             db.execute("DELETE FROM reconciliation_run WHERE id = ?", (run_id,))
 
     def upload(self, run_id, kind, name, table, revision):
@@ -118,29 +109,29 @@ class RunStore:
             if old_mapping is None or new_mapping is None:
                 raise RunError(422, "Confirm both column mappings before comparing.")
             comparison = compare(inventory, old_mapping, supplier, new_mapping)
+            items = []
+            normalized_rows = []
+            sources = []
             for item in comparison.items:
                 item_id = uuid4().hex
-                db.execute(
-                    "INSERT INTO comparison_item VALUES (?, ?, ?, ?)",
-                    (run_id, item_id, item.sku, item.classification),
-                )
+                items.append((run_id, item_id, item.sku, item.classification))
                 for kind, rows in zip(KINDS, (item.inventory, item.supplier)):
                     for row in rows:
                         line = row.source.line_number
-                        db.execute(
-                            """UPDATE import_row SET sku = ?, price = ?, stock = ?, issues = ?
-                               WHERE run_id = ? AND kind = ? AND line_number = ?""",
-                            (
-                                row.sku, format(row.price, "f") if row.price is not None else None,
-                                str(row.stock) if row.stock is not None else None,
-                                json.dumps([asdict(issue) for issue in row.issues]),
-                                run_id, kind, line,
-                            ),
-                        )
-                        db.execute(
-                            "INSERT INTO comparison_source VALUES (?, ?, ?, ?)",
-                            (run_id, item_id, kind, line),
-                        )
+                        normalized_rows.append((
+                            row.sku, format(row.price, "f") if row.price is not None else None,
+                            str(row.stock) if row.stock is not None else None,
+                            json.dumps([asdict(issue) for issue in row.issues]),
+                            run_id, kind, line,
+                        ))
+                        sources.append((run_id, item_id, kind, line))
+            db.executemany("INSERT INTO comparison_item VALUES (?, ?, ?, ?)", items)
+            db.executemany(
+                """UPDATE import_row SET sku = ?, price = ?, stock = ?, issues = ?
+                   WHERE run_id = ? AND kind = ? AND line_number = ?""",
+                normalized_rows,
+            )
+            db.executemany("INSERT INTO comparison_source VALUES (?, ?, ?, ?)", sources)
             return self._advance(db, run_id, "compared")
 
     def items(self, run_id, classification, search, page, page_size):
@@ -151,21 +142,23 @@ class RunStore:
             if classification is not None:
                 conditions.append("c.classification = ?")
                 params.append(classification)
-            if search:
-                conditions.append("instr(lower(c.sku), lower(?)) > 0")
+            if "\x00" in search:
+                conditions.append("1 = 0")
+            elif search:
+                conditions.append(self._sku_search)
                 params.append(search)
             where = " AND ".join(conditions)
             total = db.execute(
-                f"SELECT COUNT(*) FROM comparison_item c WHERE {where}", params
-            ).fetchone()[0]
+                f"SELECT COUNT(*) AS total FROM comparison_item c WHERE {where}", params
+            ).fetchone()["total"]
             rows = db.execute(
                 f"""SELECT c.*, d.decision FROM comparison_item c
                     LEFT JOIN review_decision d ON (d.run_id, d.item_id) = (c.run_id, c.id)
                     WHERE {where} ORDER BY c.sku, c.id LIMIT ? OFFSET ?""",
                 (*params, page_size, (page - 1) * page_size),
-            )
+            ).fetchall()
             return {
-                "items": [self._item(db, row) for row in rows],
+                "items": self._items_with_sources(db, run_id, rows),
                 "page": page,
                 "page_size": page_size,
                 "total": total,
@@ -174,21 +167,32 @@ class RunStore:
     def decide(self, run_id, revision, decisions):
         with self._transaction(write=True) as db:
             self._check_mutation(db, run_id, revision, status="compared")
-            for item_id, decision in decisions.items():
-                item = db.execute(
-                    "SELECT classification FROM comparison_item WHERE run_id = ? AND id = ?",
-                    (run_id, item_id),
-                ).fetchone()
-                if item is None:
-                    raise RunError(404, f"Item {item_id} was not found in this run.")
-                if decision == "approve" and item["classification"] != Classification.CHANGED:
-                    raise RunError(409, "Only valid changed items can be approved.")
-                db.execute(
-                    """INSERT INTO review_decision VALUES (?, ?, ?, ?)
-                       ON CONFLICT (run_id, item_id) DO UPDATE SET
-                       decision = excluded.decision, decided_at = excluded.decided_at""",
-                    (run_id, item_id, decision, now()),
+            item_ids = tuple(decisions)
+            classifications = {}
+            # Keep each IN clause below SQLite's legacy bind limit.
+            valid_ids = [item_id for item_id in item_ids if "\x00" not in item_id]
+            for offset in range(0, len(valid_ids), 500):
+                batch = valid_ids[offset:offset + 500]
+                placeholders = ", ".join("?" for _ in batch)
+                rows = db.execute(
+                    f"""SELECT id, classification FROM comparison_item
+                        WHERE run_id = ? AND id IN ({placeholders})""",
+                    (run_id, *batch),
                 )
+                classifications.update((row["id"], row["classification"]) for row in rows)
+
+            for item_id, decision in decisions.items():
+                if item_id not in classifications:
+                    raise RunError(404, f"Item {item_id} was not found in this run.")
+                if decision == "approve" and classifications[item_id] != Classification.CHANGED:
+                    raise RunError(409, "Only valid changed items can be approved.")
+            decided_at = now()
+            db.executemany(
+                """INSERT INTO review_decision VALUES (?, ?, ?, ?)
+                   ON CONFLICT (run_id, item_id) DO UPDATE SET
+                   decision = excluded.decision, decided_at = excluded.decided_at""",
+                ((run_id, item_id, decision, decided_at) for item_id, decision in decisions.items()),
+            )
             return self._advance(db, run_id, "compared")
 
     def finalize(self, run_id, revision):
@@ -208,8 +212,8 @@ class RunStore:
                    LEFT JOIN review_decision d ON (d.run_id, d.item_id) = (c.run_id, c.id)
                    WHERE c.run_id = ? ORDER BY c.sku, c.id""",
                 (run_id,),
-            )
-            return table, mapping, [self._item(db, item) for item in items]
+            ).fetchall()
+            return table, mapping, self._items_with_sources(db, run_id, items, all_sources=True)
 
     @staticmethod
     def _save_file(db, run_id, kind, name, table, mapping=None):
@@ -241,9 +245,13 @@ class RunStore:
         )
         return table, json.loads(file["mapping"])
 
-    @staticmethod
-    def _run(db, run_id):
-        run = db.execute("SELECT * FROM reconciliation_run WHERE id = ?", (run_id,)).fetchone()
+    def _run(self, db, run_id, *, lock=False):
+        if "\x00" in run_id:
+            raise RunError(404, "Run was not found.")
+        query = "SELECT * FROM reconciliation_run WHERE id = ?"
+        if lock:
+            query += self._row_lock
+        run = db.execute(query, (run_id,)).fetchone()
         if run is None:
             raise RunError(404, "Run was not found.")
         return run
@@ -285,29 +293,38 @@ class RunStore:
         ):
             run["counts"][row["classification"]] = row["total"]
         run["approval_count"] = db.execute(
-            "SELECT COUNT(*) FROM review_decision WHERE run_id = ? AND decision = 'approve'",
+            "SELECT COUNT(*) AS total FROM review_decision WHERE run_id = ? AND decision = 'approve'",
             (run_id,),
-        ).fetchone()[0]
+        ).fetchone()["total"]
         return run
 
     @staticmethod
-    def _item(db, item):
-        sources = {kind: [] for kind in KINDS}
-        rows = db.execute(
-            """SELECT r.kind, r.line_number, r.price, r.stock, r.issues
-               FROM comparison_source s JOIN import_row r
-                 ON (s.run_id, s.kind, s.line_number) = (r.run_id, r.kind, r.line_number)
-               WHERE (s.run_id, s.item_id) = (?, ?) ORDER BY r.line_number""",
-            (item["run_id"], item["id"]),
-        )
+    def _items_with_sources(db, run_id, items, *, all_sources=False):
+        if not items:
+            return []
+        groups = {item["id"]: {kind: [] for kind in KINDS} for item in items}
+        query = """SELECT s.item_id, r.kind, r.line_number, r.price, r.stock, r.issues
+                   FROM comparison_source s JOIN import_row r
+                     ON (s.run_id, s.kind, s.line_number) = (r.run_id, r.kind, r.line_number)
+                   WHERE s.run_id = ?"""
+        params = [run_id]
+        if not all_sources:
+            placeholders = ", ".join("?" for _ in items)
+            query += f" AND s.item_id IN ({placeholders})"
+            params.extend(groups)
+        rows = db.execute(query + " ORDER BY r.line_number", params)
         for row in rows:
-            sources[row["kind"]].append({
+            groups[row["item_id"]][row["kind"]].append({
                 "line_number": row["line_number"],
                 "price": row["price"],
                 "stock": int(row["stock"]) if row["stock"] is not None else None,
                 "stock_text": row["stock"],
                 "issues": json.loads(row["issues"]),
             })
+        return [BaseRunStore._serialize_item(item, groups[item["id"]]) for item in items]
+
+    @staticmethod
+    def _serialize_item(item, sources):
         return {
             "id": item["id"],
             "sku": item["sku"],
@@ -319,7 +336,7 @@ class RunStore:
         }
 
     def _check_mutation(self, db, run_id, revision, *, status=None):
-        run = self._run(db, run_id)
+        run = self._run(db, run_id, lock=True)
         if run["status"] == "finalized":
             raise RunError(409, "Finalized runs are read-only.")
         if revision is not None and revision != run["revision"]:
@@ -341,3 +358,27 @@ class RunStore:
             (status, run_id),
         )
         return self._detail(db, run_id)
+
+
+class RunStore(BaseRunStore):
+    """SQLite storage for local development."""
+
+    def __init__(self, path: Path):
+        self.path = path
+
+    def initialize(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(self._connect()) as db:
+            db.executescript(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+
+    def _connect(self):
+        db = sqlite3.connect(self.path)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        return db
+
+    @contextmanager
+    def _transaction(self, *, write=False):
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            yield db

@@ -45,3 +45,7 @@ the deployed sample workflow and restart behavior with fictional data.
 Hosting provider selection and deployment are a follow-up. The current
 portfolio deliverables are local setup, test evidence, screenshots, and a
 recorded walkthrough.
+
+PostgreSQL is also available as an optional backend for the fictional demo.
+See the [Supabase migration guide](07-PostgreSQL-Migration.md) to try it before
+choosing storage for a hosted deployment.

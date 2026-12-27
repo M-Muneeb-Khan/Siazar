@@ -49,7 +49,7 @@ Base path: `/api/v1`. All JSON error responses return a readable message and, wh
 | GET /runs/{id}/export/inventory | finalized run | 200: CSV attachment |
 | GET /runs/{id}/export/exceptions | finalized run | 200: CSV attachment with source, row, SKU, reason and classification |
 | GET /runs | page and page_size | 200: run history |
-| GET /runs/{id} | run ID | 200: metadata, counts, mappings and status |
+| GET /runs/{id} | run ID, optional `include_previews` | 200: metadata, counts, mappings and status |
 | DELETE /runs/{id} | explicit user action in app | 204: remove the run and related records |
 
 Example mapping body:
@@ -123,3 +123,11 @@ with separate inventory and supplier arrays. The convenient `inventory` and
 `supplier` fields are null when the corresponding source has zero or multiple
 rows. Individual source rows include their line number, price, stock, and
 field issues. The paginated responses include `page`, `page_size`, and `total`.
+
+## Stage 4 browser integration
+
+Vite proxies `/api` to FastAPI on loopback. Run detail with
+`include_previews=true` includes the first five rows and mapping suggestions
+for each uploaded file, so draft runs can resume mapping from history. Each
+comparison source also includes `stock_text`, the exact integer as decimal
+text for display in JavaScript. The existing `stock` field remains an integer.

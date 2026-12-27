@@ -71,9 +71,9 @@ class RunStore:
                 "total": total,
             }
 
-    def get(self, run_id):
+    def get(self, run_id, *, previews=False):
         with self._transaction() as db:
-            return self._detail(db, run_id)
+            return self._detail(db, run_id, previews=previews)
 
     def delete(self, run_id):
         with self._transaction(write=True) as db:
@@ -248,7 +248,7 @@ class RunStore:
             raise RunError(404, "Run was not found.")
         return run
 
-    def _detail(self, db, run_id):
+    def _detail(self, db, run_id, *, previews=False):
         run = dict(self._run(db, run_id))
         files = db.execute(
             """SELECT f.*, (SELECT COUNT(*) FROM import_row r
@@ -265,6 +265,18 @@ class RunStore:
             }
             for row in files
         }
+        if previews:
+            for kind, file in run["files"].items():
+                rows = db.execute(
+                    """SELECT line_number, original_values FROM import_row
+                       WHERE run_id = ? AND kind = ? ORDER BY line_number LIMIT 5""",
+                    (run_id, kind),
+                )
+                file["preview_rows"] = [
+                    {"line_number": row["line_number"], "values": json.loads(row["original_values"])}
+                    for row in rows
+                ]
+                file["suggested_mapping"] = suggest_mapping(CsvTable(tuple(file["headers"]), ()))
         run["counts"] = dict.fromkeys(Classification, 0)
         for row in db.execute(
             """SELECT classification, COUNT(*) AS total FROM comparison_item
@@ -293,6 +305,7 @@ class RunStore:
                 "line_number": row["line_number"],
                 "price": row["price"],
                 "stock": int(row["stock"]) if row["stock"] is not None else None,
+                "stock_text": row["stock"],
                 "issues": json.loads(row["issues"]),
             })
         return {

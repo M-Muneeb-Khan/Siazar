@@ -63,6 +63,9 @@ class ApiIntegrationTests(unittest.TestCase):
             self.assertEqual(uploaded["suggested_mapping"], MAPPING[kind])
             self.assertEqual(uploaded["row_count"], expected_rows)
             self.assertEqual(len(uploaded["preview_rows"]), 5)
+        reopened = self.request("GET", path, params={"include_previews": "true"}).json()
+        self.assertEqual(reopened["files"]["inventory"]["preview_rows"][0]["values"][0], "00124")
+        self.assertEqual(reopened["files"]["supplier"]["suggested_mapping"], MAPPING["supplier"])
         mapped = self.request("PUT", path + "/mapping", json={
             "revision": uploaded["revision"], **MAPPING,
         }).json()
@@ -232,6 +235,7 @@ class ApiIntegrationTests(unittest.TestCase):
         item, = self.request("GET", path + "/items").json()["items"]
         self.assertEqual(item["supplier"]["price"], "0.00000001")
         self.assertEqual(item["supplier"]["stock"], stock)
+        self.assertEqual(item["supplier"]["stock_text"], str(stock))
         reviewed = self.decide(path, compared["revision"], [(item["id"], "approve")])
         self.request("POST", path + "/finalize", json={"revision": reviewed["revision"]})
         rows = list(csv.reader(io.StringIO(self.request("GET", path + "/export/inventory").text)))

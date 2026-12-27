@@ -16,8 +16,8 @@ To activate the environment in a shell, run `source Code/.venv/bin/activate`. Th
 
 | Directory | Purpose |
 |---|---|
-| `backend/` | Python reconciliation engine and later API and persistence |
-| `frontend/` | Future React and Vite application |
+| `backend/` | Python reconciliation engine, API and SQLite persistence |
+| `frontend/` | React and Vite workspace |
 | `tests/` | Automated tests |
 | `fixtures/` | Fictional inventory and supplier CSVs |
 
@@ -38,6 +38,23 @@ fictional data, send `{"sample": true}` to `POST /api/v1/runs`, then use the
 returned ID and revision to compare. The default database is
 `Code/siazar.sqlite3` and is ignored by Git. Set `SIAZAR_DB` to use a different
 local file. Delete a run through the API to remove its snapshots and decisions.
+
+## Run the local frontend
+
+Keep the API running on port 8000. In a second terminal, from the repository root:
+
+```sh
+cd Code/frontend
+npm ci
+npm run dev
+```
+
+Open [Siazar](http://127.0.0.1:5173) and choose **Try sample data** to walk
+through mapping, review, finalization, exports, and history. Vite proxies the
+API through the same origin. For a local API on another port, set
+`SIAZAR_API_TARGET` when starting Vite.
+
+Run `npm run build` from `Code/frontend` to produce the client build.
 
 ## Tests
 

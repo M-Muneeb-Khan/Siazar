@@ -84,3 +84,13 @@ formula-like text handling, and exact decimal and integer exports.
 
 Browser, responsive layout, and representative performance checks are pending
 for later stages.
+
+## Stage 4 browser smoke check
+
+On the local Vite app with a temporary SQLite database, Safari loaded the
+fictional sample, showed both mapping previews, compared the files, and
+approved only SKU 00124. The duplicate approval was disabled. Finalization
+showed both export links, and the finalized run appeared in history and
+reopened from Recent runs. Browser zoom exercised the compact navigation.
+The Vite production build and all 21 backend tests passed. The broader
+acceptance matrix and performance checks remain scheduled for Stage 5.

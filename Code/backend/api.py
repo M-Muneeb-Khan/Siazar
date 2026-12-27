@@ -143,8 +143,8 @@ def create_app(database_path: Path | None = None) -> FastAPI:
         return store.list_runs(page, page_size)
 
     @api.get(PREFIX + "/runs/{run_id}")
-    def get_run(run_id: str):
-        return store.get(run_id)
+    def get_run(run_id: str, include_previews: bool = False):
+        return store.get(run_id, previews=include_previews)
 
     @api.delete(PREFIX + "/runs/{run_id}", status_code=204)
     def delete_run(run_id: str):
